@@ -181,6 +181,14 @@ jobs:
           if count == 0:
               raise SystemExit('no XNU header with authenticates-null-values was found')
           PY
+          # build-xnu clones refer/xnu with "git clone --shared", so working-tree
+          # edits are invisible to it. Commit the compatibility fix in every xnu
+          # feed repository the tree refers to.
+          for repo in out/feeds/xnu-*; do
+            git -C "$repo" add -A
+            git -C "$repo" -c user.email=ci@localhost -c user.name=ci \
+              commit -m "ci: use 3-argument __ptrauth for the Linux LLVM" || true
+          done
 
       - name: Decrypt AEA images and build root hash tables
         working-directory: UniXNU
