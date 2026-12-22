@@ -160,10 +160,13 @@ jobs:
               if not path.is_file():
                   continue
               text = path.read_text()
-              if '-Wno-overriding-option' in text:
-                  continue
-              text = text.replace("'-Wall', '-Wextra', '-Werror'",
-                                  "'-Wall', '-Wextra', '-Werror', '-Wno-overriding-option'")
+              if '-Wno-overriding-option' not in text:
+                  text = text.replace("'-Wall', '-Wextra', '-Werror'",
+                                      "'-Wall', '-Wextra', '-Werror', '-Wno-overriding-option'")
+              if "str(ROOT / 'kits/uke')" not in text:
+                  text = text.replace("'-I', str(ROOT / '.cache/xnu-work/osfmk')])",
+                                      "'-I', str(ROOT / '.cache/xnu-work/osfmk'), "
+                                      "'-I', str(ROOT / 'kits/uke')])")
               path.write_text(text)
               print('patched', path)
 
