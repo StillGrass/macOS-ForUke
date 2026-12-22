@@ -123,6 +123,8 @@ jobs:
           ./unixnu fetch --os macos-27.3-uke
           ./unixnu ipsw fetch --os macos-27.3-uke
           ./unixnu ipsw fetch --os macos-27.3-uke \
+            OS Cryptex1,SystemOS Cryptex1,AppOS
+          ./unixnu ipsw fetch --os macos-27.3-uke \
             StaticTrustCache Cryptex1,SystemTrustCache Cryptex1,AppTrustCache
           ./unixnu tree --os macos-27.3-uke
 

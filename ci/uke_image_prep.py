@@ -27,6 +27,9 @@ TRUST = [
 
 
 def decrypt_aeas(ipsw_dir):
+    images = sorted(ipsw_dir.glob('*.aea'))
+    if not images:
+        raise SystemExit(f'no .aea member found in {ipsw_dir}; fetch OS and Cryptex1,SystemOS first')
     for aea in sorted(ipsw_dir.glob('*.aea')):
         plain = aea.with_suffix('')
         if not plain.exists():
