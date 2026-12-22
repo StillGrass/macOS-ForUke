@@ -134,6 +134,10 @@ jobs:
         working-directory: UniXNU
         run: |
           set -euo pipefail
+          # The Linux cctools/LLVM toolchain cannot consume the bitcode objects
+          # produced by CONFIG_XNU_BUILD_LTO; build a regular Mach-O kernel.
+          sed -i 's/^CONFIG_XNU_BUILD_LTO=y/# CONFIG_XNU_BUILD_LTO is not set/' \
+            ../macOS-ForUke/configs/uke-macos_defconfig
           ./unixnu defconfig uke-macos_defconfig -D ../macOS-ForUke --os macos-27.3-uke
           ./unixnu fetch --os macos-27.3-uke
           ./unixnu ipsw fetch --os macos-27.3-uke
