@@ -303,9 +303,10 @@ jobs:
           set -euo pipefail
           git clone --depth 1 https://github.com/acidanthera/MacKernelSDK.git .cache/MacKernelSDK
           hdr=out/uke/macos-27.3-uke/uke-macos/tree/.cache/fakeroot/System/Library/Frameworks/Kernel.framework/Headers
-          mkdir -p "$hdr"
-          cp -R .cache/MacKernelSDK/Headers/HIDDriverKit "$hdr/"
-          cp -R .cache/MacKernelSDK/Headers/DriverKit "$hdr/"
+          sudo mkdir -p "$hdr"
+          sudo cp -R .cache/MacKernelSDK/Headers/HIDDriverKit "$hdr/"
+          sudo cp -R .cache/MacKernelSDK/Headers/DriverKit "$hdr/"
+          sudo chmod -R u+rwX,go+rX "$hdr/HIDDriverKit" "$hdr/DriverKit"
           test -f "$hdr/HIDDriverKit/IOHIDDevice.h"
           test -f "$hdr/DriverKit/OSAction.h"
 
