@@ -75,6 +75,34 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Apply the uke UEFI SEC and SecParti fixes
+        working-directory: uefi-uke
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          raw = Path('Platforms/Xiaomi/ukePkg/Include/RAW.inc')
+          dsc = Path('Platforms/Xiaomi/ukePkg/uke.dsc')
+          old_raw = '// Board raw files must come from uke firmware, not QRD8550.\n  FILE FREEFORM = A1E235DE-E825-4591-9623-C43175811826 {\n    SECTION UI = "SecParti.cfg"\n    SECTION RAW = Binaries/uke/RawFiles/SecParti.cfg\n  }'
+          new_raw = '// Board raw files must come from uke firmware, not QRD8550.\n!if $(UKE_VENDOR_HW) == 1\n  FILE FREEFORM = A1E235DE-E825-4591-9623-C43175811826 {\n    SECTION UI = "SecParti.cfg"\n    SECTION RAW = Binaries/uke/RawFiles/SecParti.cfg\n  }\n!endif'
+          text = raw.read_text().replace('\r\n', '\n')
+          if '!if $(UKE_VENDOR_HW) == 1' not in text:
+              if old_raw not in text:
+                  raise SystemExit('SecParti block missing in RAW.inc')
+              raw.write_text(text.replace(old_raw, new_raw, 1))
+              print('patched RAW.inc')
+
+          text = dsc.read_text().replace('\r\n', '\n')
+          pei = '  PlatformPeiLib|SiliciumNullPkg/Library/PlatformPeiLibNull/PlatformPeiLibNull.inf'
+          if 'PlatformPeiLib|SiliciumNullPkg/Library/PlatformPeiLibNull/PlatformPeiLibNull.inf' not in text:
+              marker = '  MemoryMapLib|ukePkg/Library/MemoryMapLib/MemoryMapLib.inf'
+              if marker not in text:
+                  raise SystemExit('MemoryMapLib marker missing in uke.dsc')
+              dsc.write_text(text.replace(marker, marker + '\n' + pei, 1))
+              print('patched uke.dsc')
+          PY
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:

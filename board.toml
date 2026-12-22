@@ -570,6 +570,8 @@ DEVICE_MODEL = "uke"
 MEMORY_PROTECTION = "TRUE"
 SHIP_MODE = "FALSE"
 BUILDID_STRING = "uke-research"
+UKE_VENDOR_HW = "0"
+UKE_VENDOR_BUTTONS = "0"
 
 # The ramdisk of the boot image: a FAT volume with the UniXNU config, the kernel, its device tree and
 # the optional trust cache and Data seed. The loader (DarwinBoot) is part of the firmware volume.
