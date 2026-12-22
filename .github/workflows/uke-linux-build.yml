@@ -18,6 +18,7 @@ on:
       - 'patches/**'
       - 'drivers/**'
       - 'board.toml'
+      - 'package/**'
 
 permissions:
   contents: read
@@ -132,6 +133,26 @@ jobs:
             fi
           done
           echo "/opt/unixnu-linux/llvm/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare host LLVM for the UEFI CLANGPDB toolchain
+        run: |
+          set -euo pipefail
+          bindir="$(llvm-config --bindir)"
+          echo "UEFI LLVM $(llvm-config --version) at $bindir"
+          sudo mkdir -p /opt/uefi-clang
+          for name in clang lld-link llvm-lib llvm-rc; do
+            candidate="$bindir/$name"
+            if [ ! -x "$candidate" ]; then
+              candidate="$(PATH=/usr/local/bin:/usr/bin:/bin command -v "$name" || true)"
+            fi
+            if [ -z "$candidate" ] || [ ! -x "$candidate" ]; then
+              echo "UEFI toolchain missing: $name"
+              exit 1
+            fi
+            sudo ln -sf "$candidate" "/opt/uefi-clang/$name"
+          done
+          /opt/uefi-clang/clang --version | head -n 1
+          /opt/uefi-clang/llvm-lib --version | head -n 1
 
       - name: Install ipsw CLI
         run: |
@@ -467,6 +488,8 @@ jobs:
 
       - name: Build package
         working-directory: UniXNU
+        env:
+          CLANG_BIN: /opt/uefi-clang/
         run: ./unixnu build package --os macos-27.3-uke
 
       - name: Build firmware
