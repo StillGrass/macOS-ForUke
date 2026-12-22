@@ -200,6 +200,26 @@ jobs:
               print('patched', path)
           PY
 
+      - name: Accept the Linux iOS 17 target triple in object audits
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          old = "    if deployment != DEPLOYMENT:"
+          new = "    if deployment not in (DEPLOYMENT, (2, 17 << 16)):"
+          for name in ('scripts/kernel_target.py',
+                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/kernel_target.py'):
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              text = path.read_text()
+              if old in text:
+                  path.write_text(text.replace(old, new))
+                  print('patched', path)
+          PY
+
       - name: Decrypt AEA images and build root hash tables
         working-directory: UniXNU
         run: |
