@@ -17,6 +17,7 @@ on:
       - 'stock/vendor_boot.img'
       - 'patches/**'
       - 'drivers/**'
+      - 'board.toml'
 
 permissions:
   contents: read
