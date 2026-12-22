@@ -176,6 +176,30 @@ jobs:
               print('patched', kernel)
           PY
 
+      - name: Replay recorded compile flags with the profile deployment version
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          old = "    return [value for value in arguments if not value.startswith(BITCODE_FLAGS)]"
+          new = old + " + [f'-miphoneos-version-min={IOS_VERSION}']"
+          for name in ('scripts/kernel_target.py',
+                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/kernel_target.py'):
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              text = path.read_text()
+              if 'miphoneos-version-min=' in text:
+                  continue
+              if old not in text:
+                  print('pattern missing in', path)
+                  continue
+              path.write_text(text.replace(old, new))
+              print('patched', path)
+          PY
+
       - name: Decrypt AEA images and build root hash tables
         working-directory: UniXNU
         run: |
