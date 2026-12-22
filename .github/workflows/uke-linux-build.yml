@@ -558,26 +558,48 @@ jobs:
           python3 scripts/build-boot-runtime.py \
             --request out/uke/macos-27.3-uke/uke-macos/runtime/request.json
 
-      - name: Build payload
+      - name: Build daily and first-install payloads
         working-directory: UniXNU
         run: |
           set -euo pipefail
           TRUST=$(python3 -c "import json; print(json.load(open('out/uke/macos-27.3-uke/uke-macos/runtime/generated.json'))['trust_cache'])")
-          ./unixnu build payload --os macos-27.3-uke \
+          OUT=out/uke/macos-27.3-uke/uke-macos
+          common=(./unixnu build payload --os macos-27.3-uke \
             --data-ramdisk ../macOS-ForUke/seed/data.dbr \
             --owner-trust-cache "$TRUST" \
-            --kernel-arg gpu-addon=0
+            --kernel-arg gpu-addon=0 \
+            --kernel-arg gpu-metal=2 \
+            --kernel-arg native-ufs-mcq=0 \
+            --kernel-arg bluetooth=0 \
+            --kernel-arg=-v \
+            --kernel-arg=-uketextconsole)
+          "${common[@]}"
+          cp "$OUT/payload/payload.img" "$OUT/payload/payload-daily.img"
+          cp "$OUT/payload/payload.json" "$OUT/payload/payload-daily.json"
+          "${common[@]}" --kernel-arg data-reset=1
+          cp "$OUT/payload/payload.img" "$OUT/payload/payload-init.img"
+          cp "$OUT/payload/payload.json" "$OUT/payload/payload-init.json"
+          cp "$OUT/payload/payload-daily.img" "$OUT/payload/payload.img"
+          cp "$OUT/payload/payload-daily.json" "$OUT/payload/payload.json"
 
-      - name: Build boot image and vendor_boot
+      - name: Build boot image and vendor_boot variants
         working-directory: UniXNU
         run: |
           set -euo pipefail
+          OUT=out/uke/macos-27.3-uke/uke-macos
           ./unixnu bootimg --os macos-27.3-uke --uefi ../uefi-uke \
-            --dtb out/uke/macos-27.3-uke/uke-macos/tree/build/uke/uke.dtb
+            --dtb "$OUT/tree/build/uke/uke.dtb" --ramdisk none
           ./unixnu vendor_boot --os macos-27.3-uke \
             --stock ../macOS-ForUke/stock/vendor_boot.img \
-            --ramdisk out/uke/macos-27.3-uke/uke-macos/payload/payload.img \
-            -o out/uke/macos-27.3-uke/uke-macos/vendor_boot_round.img
+            --ramdisk "$OUT/payload/payload-daily.img" \
+            -o "$OUT/vendor_boot_round.img"
+          cp "$OUT/vendor_boot.json" "$OUT/vendor_boot-daily.json"
+          ./unixnu vendor_boot --os macos-27.3-uke \
+            --stock ../macOS-ForUke/stock/vendor_boot.img \
+            --ramdisk "$OUT/payload/payload-init.img" \
+            -o "$OUT/vendor_boot_init.img"
+          cp "$OUT/vendor_boot.json" "$OUT/vendor_boot_init.json"
+          cp "$OUT/vendor_boot-daily.json" "$OUT/vendor_boot.json"
 
       - name: Build userdata
         working-directory: UniXNU
@@ -589,8 +611,10 @@ jobs:
           mkdir -p artifacts
           OUT=UniXNU/out/uke/macos-27.3-uke/uke-macos
           for f in kernel/kernel.macho kernel/kernel.json payload/payload.img payload/payload.json \
+                   payload/payload-init.img payload/payload-init.json \
                    boot/boot.img boot/boot.json userdata/userdata-root.json package.manifest.json \
-                   vendor_boot_round.img runtime/generated.json runtime/owner-trust.bundle; do
+                   vendor_boot_round.img vendor_boot_init.img vendor_boot-daily.json \
+                   vendor_boot_init.json runtime/generated.json runtime/owner-trust.bundle; do
             if [ -f "$OUT/$f" ]; then cp "$OUT/$f" "artifacts/$(basename "$f")"; fi
           done
           if [ -d "$OUT/logs" ]; then cp -r "$OUT/logs" artifacts/logs; fi
