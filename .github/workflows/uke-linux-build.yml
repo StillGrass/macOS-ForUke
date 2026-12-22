@@ -156,6 +156,47 @@ jobs:
           sudo chmod 0755 /usr/local/bin/brew
           brew --prefix llvm
 
+      - name: Provide Darwin host-identity shims (sysctl and sw_vers)
+        run: |
+          set -euo pipefail
+          if [ ! -e /usr/sbin/sysctl.real ]; then
+            sudo cp /usr/sbin/sysctl /usr/sbin/sysctl.real
+          fi
+          sudo tee /usr/sbin/sysctl >/dev/null <<'SH'
+          #!/bin/sh
+          key=""
+          for arg in "$@"; do
+            case "$arg" in
+              hw.*|kern.osversion*|machdep.cpu.*) key="$arg" ;;
+            esac
+          done
+          case "$key" in
+            hw.physicalcpu*) echo 4 ;;
+            hw.logicalcpu*) echo 8 ;;
+            hw.memsize*) echo 17179869184 ;;
+            hw.ncpu*) echo 8 ;;
+            kern.osversion*) echo 26C5035r ;;
+            machdep.cpu.brand_string*) echo "Apple M2" ;;
+            hw.optional.*) echo 1 ;;
+            '') exec /usr/sbin/sysctl.real "$@" ;;
+            *) exec /usr/sbin/sysctl.real "$@" ;;
+          esac
+          SH
+          sudo chmod 0755 /usr/sbin/sysctl
+          sudo tee /usr/local/bin/sw_vers >/dev/null <<'SH'
+          #!/bin/sh
+          case "$*" in
+            *-productVersion*) echo 27.0 ;;
+            *-buildVersion*) echo 26C5035r ;;
+            *-productName*) echo macOS ;;
+            *) printf 'ProductName:\tmacOS\nProductVersion:\t27.0\nBuildVersion:\t26C5035r\n' ;;
+          esac
+          SH
+          sudo chmod 0755 /usr/local/bin/sw_vers
+          sudo cp /usr/local/bin/sw_vers /usr/bin/sw_vers
+          sw_vers -productVersion
+          sysctl -n hw.memsize
+
       - name: Configure, fetch sources and IPSW members
         working-directory: UniXNU
         run: |
