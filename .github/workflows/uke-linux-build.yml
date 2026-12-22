@@ -143,53 +143,6 @@ jobs:
             StaticTrustCache Cryptex1,SystemTrustCache Cryptex1,AppTrustCache
           ./unixnu tree --os macos-27.3-uke
 
-      - name: Patch 4-argument __ptrauth macros for the Linux toolchain
-        working-directory: UniXNU
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-
-          roots = [p for p in Path('out/feeds').glob('xnu-*')]
-          tree = Path('out/uke/macos-27.3-uke/uke-macos/tree')
-          roots += list(tree.glob('refer/xnu'))
-          seen, count = set(), 0
-          for root in roots:
-              for path in root.rglob('*'):
-                  if not path.is_file() or path.suffix not in ('.h', '.hpp', '.c', '.cpp', '.cc', '.m', '.mm'):
-                      continue
-                  try:
-                      real = path.resolve()
-                  except OSError:
-                      continue
-                  if real in seen:
-                      continue
-                  seen.add(real)
-                  try:
-                      text = path.read_text()
-                  except (UnicodeDecodeError, OSError):
-                      continue
-                  if '"authenticates-null-values"' not in text:
-                      continue
-                  fixed = re.sub(r',\s*"authenticates-null-values"', '', text)
-                  if fixed != text:
-                      path.write_text(fixed)
-                      count += 1
-                      print('patched', path)
-          print('ptrauth files patched:', count)
-          if count == 0:
-              raise SystemExit('no XNU header with authenticates-null-values was found')
-          PY
-          # build-xnu clones refer/xnu with "git clone --shared", so working-tree
-          # edits are invisible to it. Commit the compatibility fix in every xnu
-          # feed repository the tree refers to.
-          for repo in out/feeds/xnu-*; do
-            git -C "$repo" add -A
-            git -C "$repo" -c user.email=ci@localhost -c user.name=ci \
-              commit -m "ci: use 3-argument __ptrauth for the Linux LLVM" || true
-          done
-
       - name: Decrypt AEA images and build root hash tables
         working-directory: UniXNU
         run: |

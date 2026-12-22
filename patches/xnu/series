@@ -261,3 +261,7 @@ zzzzzzzzzz-sheng-sigp-reinit-assert.patch
 # uke-vm-align-16k: opt-in (boot-arg vm-align-16k=1) 16 KB virtual-address alignment for
 # >=16 KB non-fixed userland VM_FLAGS_ANYWHERE mappings on 4 KB hardware-page ARM64.
 ../xnu-12377/uke-vm-align-16k.patch
+
+# ptrauth-3arg-compat: the Linux LLVM build only accepts 1-3 arguments for
+# __ptrauth; strip Apple clang's fourth "authenticates-null-values" argument.
+zzzzzzzzzzzz-ptrauth-3arg-compat.patch
