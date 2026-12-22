@@ -229,6 +229,45 @@ jobs:
             --ipsw-dir "$PWD/out/ipsw/26C5035r" \
             --tree "$PWD/out/uke/macos-27.3-uke/uke-macos/tree"
 
+      - name: Build kernel (bootstrap pass; its records are the input of the archive pass)
+        working-directory: UniXNU
+        run: |
+          set +e
+          ./unixnu build kernel --os macos-27.3-uke
+          rc=$?
+          set -e
+          echo "first kernel pass exit: $rc"
+          record=out/uke/macos-27.3-uke/uke-macos/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/iokit/DEVELOPMENT/IOPlatformExpert.cpo.json
+          if [ ! -f "$record" ]; then
+            echo "bootstrap pass stopped before the compile records existed"
+            exit 1
+          fi
+          exit 0
+
+      - name: Retarget recorded XNU compile arguments to iOS 27
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path('out/uke/macos-27.3-uke/uke-macos/tree/build/xnu')
+          count = 0
+          for path in root.rglob('*.json'):
+              try:
+                  text = path.read_text()
+              except OSError:
+                  continue
+              fixed = text.replace('arm64e-apple-ios17', 'arm64e-apple-ios27')
+              fixed = fixed.replace('arm64-apple-ios17', 'arm64-apple-ios27')
+              if fixed != text:
+                  path.write_text(fixed)
+                  count += 1
+          print('retargeted record files:', count)
+          if count == 0:
+              raise SystemExit('no XNU compile record was retargeted')
+          PY
+
       - name: Build kernel
         working-directory: UniXNU
         run: ./unixnu build kernel --os macos-27.3-uke
