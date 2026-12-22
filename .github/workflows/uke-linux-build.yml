@@ -83,6 +83,16 @@ jobs:
           path: /opt/unixnu-linux
           key: unixnu-linux-toolchain-${{ hashFiles('UniXNU/scripts/linux/**') }}
 
+      - name: Install host dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git patch flex bison bzip2 cpio rsync curl wget ca-certificates \
+            tcsh unifdef cmake clang lld mtools build-essential pkg-config \
+            ninja-build python3 python3-dev xz-utils libssl-dev zlib1g-dev \
+            libbsd-dev uuid-dev llvm-dev libclang-dev device-tree-compiler
+
       - name: Install Linux toolchain
         if: steps.toolchain.outputs.cache-hit != 'true'
         working-directory: UniXNU
