@@ -607,7 +607,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload userdata image (split, if built)
+      - name: Split userdata image into upload groups
         if: always()
         run: |
           set -euo pipefail
@@ -615,13 +615,72 @@ jobs:
           if [ ! -f "$IMG" ]; then echo "userdata-root.img not built"; exit 0; fi
           mkdir -p ukedata
           split -b 1900M "$IMG" ukedata/part-
-          ls -lh ukedata
+          rm -f "$IMG"
+          mkdir -p ukedata-groups
+          find ukedata -maxdepth 1 -type f -name 'part-*' | sort > ukedata.list
+          group=1
+          count=0
+          while IFS= read -r f; do
+            if [ "$count" -eq 4 ]; then
+              group=$((group+1))
+              count=0
+            fi
+            mkdir -p "ukedata-groups/group$group"
+            mv "$f" "ukedata-groups/group$group/"
+            count=$((count+1))
+          done < ukedata.list
+          find ukedata-groups -type f -printf '%p %s\n' || true
 
-      - name: Upload userdata chunks
+      - name: Upload userdata group 1
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: uke-userdata-parts
-          path: ukedata/part-*
+          name: uke-userdata-1
+          path: ukedata-groups/group1/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload userdata group 2
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-userdata-2
+          path: ukedata-groups/group2/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload userdata group 3
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-userdata-3
+          path: ukedata-groups/group3/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload userdata group 4
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-userdata-4
+          path: ukedata-groups/group4/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload userdata group 5
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-userdata-5
+          path: ukedata-groups/group5/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload userdata group 6
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-userdata-6
+          path: ukedata-groups/group6/
           if-no-files-found: ignore
           retention-days: 7
