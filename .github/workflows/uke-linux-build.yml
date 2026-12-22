@@ -358,8 +358,37 @@ jobs:
           test -f "$hdr/HIDDriverKit/IOHIDDevice.h"
           test -f "$hdr/DriverKit/OSAction.h"
 
+      - name: Add Linux host arguments to the fileset reference build
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          old = "        'copyio.o_CFLAGS_ADD=-march=armv8.1-a','pcb.o_CFLAGS_ADD=-march=armv8.1-a',"
+          new = old + """
+        'TIGHTBEAMC=tightbeamc-not-supported','BUILD_DSYM=0',
+        'MEMORY_SIZE=17179869184','SYSCTL_HW_PHYSICALCPU=4','SYSCTL_HW_LOGICALCPU=8',
+        f'LD_KERNEL_LIBS={sdk}/usr/local/lib/kernel/libcc_kext.a',"""
+          for name in ('scripts/build-fileset-release-reference.py',
+                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/build-fileset-release-reference.py'):
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              text = path.read_text()
+              if old not in text:
+                  raise SystemExit(f'pattern missing in {path}')
+              if 'TIGHTBEAMC=tightbeamc-not-supported' not in text:
+                  path.write_text(text.replace(old, new, 1))
+                  print('patched', path)
+          PY
+
       - name: Build kernel
         working-directory: UniXNU
+        env:
+          PLATFORM: iPhoneOS
+          HOST_CC: /opt/unixnu-linux/CommandLineTools/usr/bin/xnu-host-cc
+          MIGCOM: /opt/unixnu-linux/CommandLineTools/usr/libexec/migcom
         run: ./unixnu build kernel --os macos-27.3-uke
 
       - name: Build package
