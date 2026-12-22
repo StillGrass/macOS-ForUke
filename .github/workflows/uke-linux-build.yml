@@ -118,6 +118,20 @@ jobs:
             scripts/linux/xcrun scripts/linux/plutil scripts/linux/codesign /usr/bin/
           python3 scripts/linux/setup-toolchain.py --check
 
+      - name: Expose host LLVM binutils to the build
+        run: |
+          set -euo pipefail
+          bindir="$(llvm-config --bindir)"
+          echo "host LLVM bin: $bindir"
+          for tool in llvm-objcopy llvm-ar llvm-nm llvm-objdump llvm-size llvm-readelf llvm-strip; do
+            if [ -x "$bindir/$tool" ]; then
+              sudo ln -sf "$bindir/$tool" "/opt/unixnu-linux/llvm/bin/$tool"
+            else
+              echo "host LLVM tool missing: $bindir/$tool"
+            fi
+          done
+          echo "/opt/unixnu-linux/llvm/bin" >> "$GITHUB_PATH"
+
       - name: Install ipsw CLI
         run: |
           set -euo pipefail
