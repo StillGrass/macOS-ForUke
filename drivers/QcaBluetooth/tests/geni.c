@@ -81,13 +81,37 @@ static void test_tx(void) {
     f.regs[G_TX_IRQ/4]|=G_DONE;irq(&f);qbt_geni_service(&f.g);
     assert(!f.device_tx && !qbt_geni_drained(&f.g));assert(!qbt_geni_write(&f.g,b,sizeof(b)));
     f.regs[G_STATUS/4]&=~G_M_ACTIVE;f.regs[G_M_IRQ/4]|=G_DONE;
-    irq(&f);qbt_geni_service(&f.g);assert(qbt_geni_drained(&f.g));
+    irq(&f);qbt_geni_service(&f.g);
+    f.regs[G_TX_FIFO_STATUS/4]=0x10000001;
+    assert(!qbt_geni_drained(&f.g));
+    f.regs[G_TX_FIFO_STATUS/4]=0x10000000;
+    assert(qbt_geni_drained(&f.g));
     assert(f.g.stats.tx_bytes==sizeof(b) && f.g.stats.tx_dma==1);
     /* Hardware retains M_GP_LENGTH after completion; the next command still starts. */
     assert(f.regs[0x910/4]==sizeof(b));assert(qbt_geni_write(&f.g,b,sizeof(b))==sizeof(b));
     f.regs[G_TX_IRQ/4]|=G_DONE;f.regs[G_STATUS/4]&=~G_M_ACTIVE;irq(&f);qbt_geni_service(&f.g);
+    const uint32_t ready=f.regs[G_MANUAL_RFR/4];
+    qbt_geni_set_tx_cts(&f.g,false);
+    assert(f.regs[G_TX_CFG/4]&G_TX_CTS_MASK);
+    assert(f.g.flow && f.regs[G_MANUAL_RFR/4]==ready);
+    qbt_geni_set_tx_cts(&f.g,true);
+    assert(!(f.regs[G_TX_CFG/4]&G_TX_CTS_MASK));
+    assert(f.g.flow && f.regs[G_MANUAL_RFR/4]==ready);
     qbt_geni_set_flow(&f.g,false);assert(f.regs[G_TX_CFG/4]&2);assert(f.regs[G_MANUAL_RFR/4]==G_RFR_OFF);
     qbt_geni_set_flow(&f.g,true);assert(!(f.regs[G_TX_CFG/4]&2));assert(!f.regs[G_MANUAL_RFR/4]);
+}
+static void test_rx_break_mode(void) {
+    struct fixture f;prepare(&f);
+    assert((f.regs[G_S_CMD/4] & (G_RX_RFR_OPEN|G_RX_SKIP_BREAK))==G_RX_RFR_OPEN);
+    assert(qbt_geni_quiesce(&f.g)==-EINPROGRESS);
+    f.regs[G_STATUS/4]&=~G_S_ACTIVE;
+    f.regs[G_RX_LEN_IN/4]=0;f.regs[G_RX_IRQ/4]|=G_DONE;
+    irq(&f);qbt_geni_service(&f.g);
+    assert(f.g.state==QBT_GENI_STOPPED);
+    f.g.skip_rx_break=true;
+    assert(!qbt_geni_resume(&f.g));
+    assert((f.regs[G_S_CMD/4] & (G_RX_RFR_OPEN|G_RX_SKIP_BREAK))==
+           (G_RX_RFR_OPEN|G_RX_SKIP_BREAK));
 }
 static void test_rx(void) {
     struct fixture f;prepare(&f);f.blocked=true;
@@ -132,7 +156,7 @@ static void test_faults(void) {
     irq(&f);qbt_geni_service(&f.g);assert(f.g.error==-EOVERFLOW);
 }
 int main(void) {
-    test_tx();test_rx();test_faults();
+    test_tx();test_rx_break_mode();test_rx();test_faults();
     puts("PASS: GENI DMA ownership, 64-bit addresses, wire drain, bounded IRQ, RX backpressure, clock-rate validation, quiesce/resume and DMA faults");
     return 0;
 }

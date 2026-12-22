@@ -80,7 +80,8 @@ int qbt_geni_start(struct qbt_geni *g) {
     wr(g,G_S_IRQ_EN,G_CMD_ERRORS|G_LINE_ERRORS|(1u<<4)|(1u<<5));
     g->state=QBT_GENI_RUN;
     /* Linux starts the secondary sequencer with UART_PARAM_RFR_OPEN. */
-    wr(g,G_S_CMD,(1u<<27)|(1u<<7));arm_rx(g);wr(g,G_IRQ_EN,G_IRQ_MASK);barrier(g);
+    const uint32_t line_flags=G_RX_RFR_OPEN|(g->skip_rx_break?G_RX_SKIP_BREAK:0);
+    wr(g,G_S_CMD,(1u<<27)|line_flags);arm_rx(g);wr(g,G_IRQ_EN,G_IRQ_MASK);barrier(g);
     __atomic_store_n(&g->irq_pending,false,__ATOMIC_RELEASE);
     g->ops.irq_mask(g->ops.context,false);return 0;
 }
@@ -161,7 +162,7 @@ bool qbt_geni_service(struct qbt_geni *g) {
 bool qbt_geni_drained(struct qbt_geni *g) {
     if(g->tx_busy)return false;
     /* M_GP_LENGTH keeps the finished command's byte count; it is not a pending count. */
-    return !(rd(g,G_STATUS)&G_M_ACTIVE) && !rd(g,G_TX_FIFO_STATUS);
+    return !(rd(g,G_STATUS)&G_M_ACTIVE) && !(rd(g,G_TX_FIFO_STATUS)&G_TX_FIFO_WC);
 }
 size_t qbt_geni_write(struct qbt_geni *g,const uint8_t *bytes,size_t n) {
     if(g->state!=QBT_GENI_RUN || !bytes || !n || !qbt_geni_drained(g))return 0;
@@ -173,9 +174,14 @@ size_t qbt_geni_write(struct qbt_geni *g,const uint8_t *bytes,size_t n) {
     wr(g,G_TX_PTR_L,(uint32_t)g->tx.address);wr(g,G_TX_PTR_H,(uint32_t)(g->tx.address>>32));
     wr(g,G_TX_ATTR,1);barrier(g);wr(g,G_TX_DMA_LEN,(uint32_t)n);barrier(g);return n;
 }
+void qbt_geni_set_tx_cts(struct qbt_geni *g,bool enabled) {
+    uint32_t cfg=rd(g,G_TX_CFG);
+    wr(g,G_TX_CFG,enabled?(cfg&~G_TX_CTS_MASK):(cfg|G_TX_CTS_MASK));
+    barrier(g);
+}
 void qbt_geni_set_flow(struct qbt_geni *g,bool enabled) {
-    g->flow=enabled;uint32_t cfg=rd(g,G_TX_CFG);
-    wr(g,G_TX_CFG,enabled?(cfg&~2u):(cfg|2u));
+    g->flow=enabled;
+    qbt_geni_set_tx_cts(g,enabled);
     rfr(g,g->rx_busy && g->state==QBT_GENI_RUN);barrier(g);
 }
 int qbt_geni_quiesce(struct qbt_geni *g) {
