@@ -384,6 +384,29 @@ jobs:
                   print('patched', path)
           PY
 
+      - name: Stub reference-only unresolved symbols
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          marker = "    if stub_names:\n"
+          extra = "    stub_names = sorted(set(stub_names) | set(re.findall(r'(?m)^ *\"(_[A-Za-z0-9_.$]+)\", referenced from:', build_log)))\n"
+          for name in ('scripts/build-fileset-release-reference.py',
+                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/build-fileset-release-reference.py'):
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              text = path.read_text()
+              if 'set(stub_names) | set(' in text:
+                  continue
+              if marker not in text:
+                  raise SystemExit(f'marker missing in {path}')
+              path.write_text(text.replace(marker, extra + marker, 1))
+              print('patched', path)
+          PY
+
       - name: Build kernel
         working-directory: UniXNU
         env:
