@@ -1,0 +1,226 @@
+name: uke-linux-build
+
+# Full uke macOS 27.3 image build on an Ubuntu runner. This exists because the
+# GitHub-hosted macOS runner pool was not allocating runners for this fork
+# (jobs cancelled after 15 minutes with zero steps). Kernel, payload, firmware,
+# userdata and boot images are all built here; the Mac-only Data seed is
+# carried in seed/data.dbr (same content/UUID as the 192 GiB uke seed).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/uke-build]
+    paths:
+      - '.github/workflows/uke-linux-build.yml'
+      - 'ci/uke_image_prep.py'
+      - 'seed/data.dbr'
+      - 'stock/vendor_boot.img'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uke-linux-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
+            /usr/local/share/boost /usr/share/swift /usr/lib/jvm /opt/google/chrome /usr/local/share/nvm \
+            /usr/share/miniconda 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+          uname -a
+
+      - name: Check out device repository
+        uses: actions/checkout@v4
+        with:
+          path: macOS-ForUke
+          fetch-depth: 1
+
+      - name: Check out UniXNU
+        uses: actions/checkout@v4
+        with:
+          repository: TongHuaQWQ/UniXNU
+          ref: macos
+          path: UniXNU
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Check out SM7675 SoC layer
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/UniXNU-sm7675-common
+          ref: e5c8d35c32381613e72d37b5dfdc3d65c923b39e
+          path: UniXNU-sm7675-common
+          fetch-depth: 1
+
+      - name: Check out uefi-uke
+        uses: actions/checkout@v4
+        with:
+          repository: Allenwdk/uefi-uke
+          path: uefi-uke
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore Linux toolchain
+        id: toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: /opt/unixnu-linux
+          key: unixnu-linux-toolchain-${{ hashFiles('UniXNU/scripts/linux/**') }}
+
+      - name: Install Linux toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 scripts/linux/setup-toolchain.py --print-packages
+          sudo python3 scripts/linux/setup-toolchain.py
+
+      - name: Save Linux toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /opt/unixnu-linux
+          key: unixnu-linux-toolchain-${{ hashFiles('UniXNU/scripts/linux/**') }}
+
+      - name: Check Linux toolchain
+        working-directory: UniXNU
+        run: python3 scripts/linux/setup-toolchain.py --check
+
+      - name: Install ipsw CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/ipsw.tar.gz \
+            https://github.com/blacktop/ipsw/releases/download/v3.1.763/ipsw_3.1.763_linux_x86_64.tar.gz
+          mkdir -p /tmp/ipsw-cli
+          tar -xzf /tmp/ipsw.tar.gz -C /tmp/ipsw-cli
+          bin=$(find /tmp/ipsw-cli -type f -name ipsw | head -1)
+          test -n "$bin"
+          chmod +x "$bin"
+          sudo install -m 0755 "$bin" /usr/local/bin/ipsw
+          ipsw version || true
+
+      - name: Configure, fetch sources and IPSW members
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          ./unixnu defconfig uke-macos_defconfig -D ../macOS-ForUke --os macos-27.3-uke
+          ./unixnu fetch --os macos-27.3-uke
+          ./unixnu ipsw fetch --os macos-27.3-uke
+          ./unixnu ipsw fetch --os macos-27.3-uke \
+            StaticTrustCache Cryptex1,SystemTrustCache Cryptex1,AppTrustCache
+          ./unixnu tree --os macos-27.3-uke
+
+      - name: Decrypt AEA images and build root hash tables
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 ../macOS-ForUke/ci/uke_image_prep.py \
+            --mode prep --core "$PWD" --device ../macOS-ForUke \
+            --ipsw-dir "$PWD/out/ipsw/26C5035r" \
+            --tree "$PWD/out/uke/macos-27.3-uke/uke-macos/tree"
+
+      - name: Build kernel
+        working-directory: UniXNU
+        run: ./unixnu build kernel --os macos-27.3-uke
+
+      - name: Build package
+        working-directory: UniXNU
+        run: ./unixnu build package --os macos-27.3-uke
+
+      - name: Build firmware
+        working-directory: UniXNU
+        run: ./unixnu build firmware --os macos-27.3-uke --uefi ../uefi-uke
+
+      - name: Build owner trust bundle
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 ../macOS-ForUke/ci/uke_image_prep.py \
+            --mode request --core "$PWD" --device ../macOS-ForUke \
+            --ipsw-dir "$PWD/out/ipsw/26C5035r" \
+            --tree "$PWD/out/uke/macos-27.3-uke/uke-macos/tree"
+          python3 scripts/build-boot-runtime.py \
+            --request out/uke/macos-27.3-uke/uke-macos/runtime/request.json
+
+      - name: Build payload
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          TRUST=$(python3 -c "import json; print(json.load(open('out/uke/macos-27.3-uke/uke-macos/runtime/generated.json'))['trust_cache'])")
+          ./unixnu build payload --os macos-27.3-uke \
+            --data-ramdisk ../macOS-ForUke/seed/data.dbr \
+            --owner-trust-cache "$TRUST" \
+            --kernel-arg gpu-addon=0
+
+      - name: Build boot image and vendor_boot
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          ./unixnu bootimg --os macos-27.3-uke --uefi ../uefi-uke
+          ./unixnu vendor_boot --os macos-27.3-uke \
+            --stock ../macOS-ForUke/stock/vendor_boot.img \
+            --ramdisk out/uke/macos-27.3-uke/uke-macos/payload/payload.img \
+            -o out/uke/macos-27.3-uke/uke-macos/vendor_boot_round.img
+
+      - name: Build userdata
+        working-directory: UniXNU
+        run: ./unixnu build userdata --os macos-27.3-uke
+
+      - name: Collect artifacts
+        if: always()
+        run: |
+          mkdir -p artifacts
+          OUT=UniXNU/out/uke/macos-27.3-uke/uke-macos
+          for f in kernel/kernel.macho kernel/kernel.json payload/payload.img payload/payload.json \
+                   boot/boot.img boot/boot.json userdata/userdata-root.json package.manifest.json \
+                   vendor_boot_round.img runtime/generated.json runtime/owner-trust.bundle; do
+            if [ -f "$OUT/$f" ]; then cp "$OUT/$f" "artifacts/$(basename "$f")"; fi
+          done
+          if [ -d "$OUT/logs" ]; then cp -r "$OUT/logs" artifacts/logs; fi
+          cp -r UniXNU/out/ipsw/26C5035r/*.json artifacts/ 2>/dev/null || true
+          du -sh artifacts || true
+          df -h || true
+
+      - name: Upload images and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-linux-images
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload userdata image (split, if built)
+        if: always()
+        run: |
+          set -euo pipefail
+          IMG=UniXNU/out/uke/macos-27.3-uke/uke-macos/userdata/userdata-root.img
+          if [ ! -f "$IMG" ]; then echo "userdata-root.img not built"; exit 0; fi
+          mkdir -p ukedata
+          split -b 1900M "$IMG" ukedata/part-
+          ls -lh ukedata
+
+      - name: Upload userdata chunks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-userdata-parts
+          path: ukedata/part-*
+          if-no-files-found: ignore
+          retention-days: 7
