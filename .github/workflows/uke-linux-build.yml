@@ -258,6 +258,13 @@ jobs:
             --ipsw-dir "$PWD/out/ipsw/26C5035r" \
             --tree "$PWD/out/uke/macos-27.3-uke/uke-macos/tree"
 
+      - name: Fetch Ath12kWifi locked sources
+        working-directory: macOS-ForUke
+        run: |
+          set -euo pipefail
+          bash drivers/Ath12kWifi/tools/fetch-sources.sh
+          ls drivers/Ath12kWifi/deps
+
       - name: Build kernel (bootstrap pass; its records are the input of the archive pass)
         working-directory: UniXNU
         run: |
