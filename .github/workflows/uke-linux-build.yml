@@ -367,9 +367,9 @@ jobs:
 
           old = "        'copyio.o_CFLAGS_ADD=-march=armv8.1-a','pcb.o_CFLAGS_ADD=-march=armv8.1-a',"
           new = old + """
-        'TIGHTBEAMC=tightbeamc-not-supported','BUILD_DSYM=0',
-        'MEMORY_SIZE=17179869184','SYSCTL_HW_PHYSICALCPU=4','SYSCTL_HW_LOGICALCPU=8',
-        f'LD_KERNEL_LIBS={sdk}/usr/local/lib/kernel/libcc_kext.a',"""
+                  'TIGHTBEAMC=tightbeamc-not-supported','BUILD_DSYM=0',
+                  'MEMORY_SIZE=17179869184','SYSCTL_HW_PHYSICALCPU=4','SYSCTL_HW_LOGICALCPU=8',
+                  f'LD_KERNEL_LIBS={sdk}/usr/local/lib/kernel/libcc_kext.a',"""
           for name in ('scripts/build-fileset-release-reference.py',
                        'out/uke/macos-27.3-uke/uke-macos/tree/scripts/build-fileset-release-reference.py'):
               path = Path(name)
