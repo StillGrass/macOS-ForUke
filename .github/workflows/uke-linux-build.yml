@@ -16,6 +16,7 @@ on:
       - 'seed/data.dbr'
       - 'stock/vendor_boot.img'
       - 'patches/**'
+      - 'drivers/**'
 
 permissions:
   contents: read
