@@ -572,7 +572,8 @@ jobs:
         working-directory: UniXNU
         run: |
           set -euo pipefail
-          ./unixnu bootimg --os macos-27.3-uke --uefi ../uefi-uke
+          ./unixnu bootimg --os macos-27.3-uke --uefi ../uefi-uke \
+            --dtb out/uke/macos-27.3-uke/uke-macos/tree/build/uke/uke.dtb
           ./unixnu vendor_boot --os macos-27.3-uke \
             --stock ../macOS-ForUke/stock/vendor_boot.img \
             --ramdisk out/uke/macos-27.3-uke/uke-macos/payload/payload.img \
