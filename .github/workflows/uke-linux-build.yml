@@ -110,7 +110,11 @@ jobs:
 
       - name: Check Linux toolchain
         working-directory: UniXNU
-        run: python3 scripts/linux/setup-toolchain.py --check
+        run: |
+          set -euo pipefail
+          sudo install -m 0755 \
+            scripts/linux/xcrun scripts/linux/plutil scripts/linux/codesign /usr/bin/
+          python3 scripts/linux/setup-toolchain.py --check
 
       - name: Install ipsw CLI
         run: |
