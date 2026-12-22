@@ -407,6 +407,73 @@ jobs:
               print('patched', path)
           PY
 
+      - name: Add main-kernel PGO and video-probe stubs
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          stub=out/uke/macos-27.3-uke/uke-macos/tree/build/uke-kernel-stubs
+          mkdir -p "$stub"
+          cat > "$stub/kext_pgo_stub.c" <<'EOF'
+          #include <stddef.h>
+          #include <stdint.h>
+
+          uint64_t __llvm_profile_get_size_for_buffer_internal(
+              const char *data_begin, const char *data_end,
+              const char *counters_begin, const char *counters_end,
+              const char *bitmap_begin, const char *bitmap_end,
+              const char *names_begin, const char *names_end,
+              const char *vtable_begin, const char *vtable_end,
+              const char *vnames_begin, const char *vnames_end) {
+            (void)data_begin; (void)data_end; (void)counters_begin; (void)counters_end;
+            (void)bitmap_begin; (void)bitmap_end; (void)names_begin; (void)names_end;
+            (void)vtable_begin; (void)vtable_end; (void)vnames_begin; (void)vnames_end;
+            return 0;
+          }
+
+          int __llvm_profile_write_buffer_internal(
+              char *buffer,
+              const char *data_begin, const char *data_end,
+              const char *counters_begin, const char *counters_end,
+              const char *bitmap_begin, const char *bitmap_end,
+              const char *names_begin, const char *names_end) {
+            (void)buffer; (void)data_begin; (void)data_end; (void)counters_begin;
+            (void)counters_end; (void)bitmap_begin; (void)bitmap_end;
+            (void)names_begin; (void)names_end;
+            return -1;
+          }
+          EOF
+          cat > "$stub/uke_video_probe_stub.c" <<'EOF'
+          void uke_video_probe(void) {}
+          EOF
+          clang=/opt/unixnu-linux/llvm/bin/clang
+          "$clang" -target arm64e-apple-ios27.0.0 -ffreestanding -fno-stack-protector \
+            -mno-implicit-float -O2 -Wall -Wextra -Werror \
+            -c "$stub/kext_pgo_stub.c" -o "$stub/kext_pgo_stub.o"
+          "$clang" -target arm64e-apple-ios27.0.0 -ffreestanding -fno-stack-protector \
+            -mno-implicit-float -O2 -Wall -Wextra -Werror \
+            -c "$stub/uke_video_probe_stub.c" -o "$stub/uke_video_probe_stub.o"
+          /opt/unixnu-linux/llvm/bin/llvm-ar rcs "$stub/libUkeKernelStubs.a" \
+            "$stub/kext_pgo_stub.o" "$stub/uke_video_probe_stub.o"
+          test -s "$stub/libUkeKernelStubs.a"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          old = '    LD_KERNEL_LIBS="$ROOT/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a")'
+          new = '    LD_KERNEL_LIBS="$ROOT/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a -Wl,-force_load,$ROOT/build/uke-kernel-stubs/libUkeKernelStubs.a")'
+          for name in ('scripts/build-xnu-4k-baseline.sh',
+                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/build-xnu-4k-baseline.sh'):
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              text = path.read_text()
+              if 'libUkeKernelStubs.a' in text:
+                  continue
+              if old not in text:
+                  raise SystemExit(f'LD_KERNEL_LIBS pattern missing in {path}')
+              path.write_text(text.replace(old, new, 1))
+              print('patched', path)
+          PY
+
       - name: Build kernel
         working-directory: UniXNU
         env:
