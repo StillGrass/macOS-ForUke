@@ -561,7 +561,6 @@ extern "C" void sheng_buttons_probe(void) __attribute__((weak_import));
 extern "C" void sheng_backlight_probe(void) __attribute__((weak_import));
 extern "C" void uke_bluetooth_probe(void) __attribute__((weak_import));
 extern "C" void uke_audio_probe(void) __attribute__((weak_import));
-extern "C" void uke_video_probe(void) __attribute__((weak_import));
 extern "C" void uke_sleep_probe(void) __attribute__((weak_import));
 extern "C" void uke_gunyah_probe(void) __attribute__((weak_import));
 extern "C" void minimal_appleacm_probe(void) __attribute__((weak_import));
@@ -661,7 +660,6 @@ void native_legacy_display_late_probe(void) {
     if (uke_gunyah_probe) uke_gunyah_probe();
     if (uke_bluetooth_probe) uke_bluetooth_probe();
     if (uke_audio_probe) uke_audio_probe();
-    if (uke_video_probe) uke_video_probe();
     if (minimal_appleacm_probe) minimal_appleacm_probe();
     if (minimal_applesep_probe) minimal_applesep_probe();
     IOService *display=pendingLegacyDisplay;if(!display){native_legacy_display_checkpoint();return;}pendingLegacyDisplay=nullptr;

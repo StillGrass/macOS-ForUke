@@ -407,7 +407,7 @@ jobs:
               print('patched', path)
           PY
 
-      - name: Add main-kernel PGO and video-probe stubs
+      - name: Add kext PGO stubs to libcc_kext
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -442,37 +442,20 @@ jobs:
             return -1;
           }
           EOF
-          cat > "$stub/uke_video_probe_stub.c" <<'EOF'
-          void uke_video_probe(void) {}
-          EOF
           clang=/opt/unixnu-linux/llvm/bin/clang
           "$clang" -target arm64e-apple-ios27.0.0 -ffreestanding -fno-stack-protector \
             -mno-implicit-float -O2 -Wall -Wextra -Werror \
             -c "$stub/kext_pgo_stub.c" -o "$stub/kext_pgo_stub.o"
-          "$clang" -target arm64e-apple-ios27.0.0 -ffreestanding -fno-stack-protector \
-            -mno-implicit-float -O2 -Wall -Wextra -Werror \
-            -c "$stub/uke_video_probe_stub.c" -o "$stub/uke_video_probe_stub.o"
-          /opt/unixnu-linux/llvm/bin/llvm-ar rcs "$stub/libUkeKernelStubs.a" \
-            "$stub/kext_pgo_stub.o" "$stub/uke_video_probe_stub.o"
-          test -s "$stub/libUkeKernelStubs.a"
-          python3 - <<'PY'
-          from pathlib import Path
-
-          old = '    LD_KERNEL_LIBS="$ROOT/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a")'
-          new = '    LD_KERNEL_LIBS="$ROOT/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a -Wl,-force_load,$ROOT/build/uke-kernel-stubs/libUkeKernelStubs.a")'
-          for name in ('scripts/build-xnu-4k-baseline.sh',
-                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/build-xnu-4k-baseline.sh'):
-              path = Path(name)
-              if not path.is_file():
-                  continue
-              text = path.read_text()
-              if 'libUkeKernelStubs.a' in text:
-                  continue
-              if old not in text:
-                  raise SystemExit(f'LD_KERNEL_LIBS pattern missing in {path}')
-              path.write_text(text.replace(old, new, 1))
-              print('patched', path)
-          PY
+          /opt/unixnu-linux/llvm/bin/llvm-nm -g "$stub/kext_pgo_stub.o" | grep __llvm_profile || true
+          tree=out/uke/macos-27.3-uke/uke-macos/tree
+          cc_kext=$tree/.cache/fakeroot/usr/local/lib/kernel/libcc_kext.a
+          test -f "$cc_kext"
+          ar=/opt/unixnu-linux/CommandLineTools/usr/bin/ar
+          if [ ! -x "$ar" ]; then
+            ar=/opt/unixnu-linux/llvm/bin/llvm-ar
+          fi
+          sudo "$ar" rcs "$cc_kext" "$stub/kext_pgo_stub.o"
+          /opt/unixnu-linux/llvm/bin/llvm-nm -g "$cc_kext" | grep -m 4 __llvm_profile || true
 
       - name: Build kernel
         working-directory: UniXNU
