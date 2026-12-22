@@ -147,6 +147,35 @@ jobs:
             StaticTrustCache Cryptex1,SystemTrustCache Cryptex1,AppTrustCache
           ./unixnu tree --os macos-27.3-uke
 
+      - name: Relax new-clang overriding-option warnings in component builds
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          for name in ('scripts/build-arm-driver.py',
+                       'out/uke/macos-27.3-uke/uke-macos/tree/scripts/build-arm-driver.py'):
+              path = Path(name)
+              if not path.is_file():
+                  continue
+              text = path.read_text()
+              if '-Wno-overriding-option' in text:
+                  continue
+              text = text.replace("'-Wall', '-Wextra', '-Werror'",
+                                  "'-Wall', '-Wextra', '-Werror', '-Wno-overriding-option'")
+              path.write_text(text)
+              print('patched', path)
+
+          kernel = Path('scripts/unixnu/kernel.py')
+          text = kernel.read_text()
+          if '+-Wno-overriding-option' not in text:
+              text = text.replace("+-Wno-unused-but-set-global'",
+                                  "+-Wno-unused-but-set-global +-Wno-overriding-option'")
+              kernel.write_text(text)
+              print('patched', kernel)
+          PY
+
       - name: Decrypt AEA images and build root hash tables
         working-directory: UniXNU
         run: |
