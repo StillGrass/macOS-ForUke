@@ -125,6 +125,18 @@ jobs:
             ninja-build python3 python3-dev xz-utils libssl-dev zlib1g-dev \
             libbsd-dev uuid-dev llvm-dev libclang-dev device-tree-compiler
 
+      - name: Ensure 7z is available for Linux userdata extraction
+        run: |
+          set -euo pipefail
+          if ! command -v 7z >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends p7zip-full \
+              || sudo apt-get install -y --no-install-recommends 7zip
+          fi
+          if ! command -v 7z >/dev/null 2>&1 && command -v 7zz >/dev/null 2>&1; then
+            sudo ln -sf "$(command -v 7zz)" /usr/local/bin/7z
+          fi
+          command -v 7z
+
       - name: Install Linux toolchain
         if: steps.toolchain.outputs.cache-hit != 'true'
         working-directory: UniXNU
