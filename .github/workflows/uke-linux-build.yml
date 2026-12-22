@@ -492,8 +492,19 @@ jobs:
           CLANG_BIN: /opt/uefi-clang/
         run: ./unixnu build package --os macos-27.3-uke
 
+      - name: Stage the stock device tree for firmware preflight
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          mkdir -p out/uke/macos-27.3-uke/uke-macos/tree/build/uke
+          cp ../macOS-ForUke/firmware/files/Resources/DTBs/uke.dtb \
+            out/uke/macos-27.3-uke/uke-macos/tree/build/uke/uke.dtb
+          test -s out/uke/macos-27.3-uke/uke-macos/tree/build/uke/uke.dtb
+
       - name: Build firmware
         working-directory: UniXNU
+        env:
+          CLANG_BIN: /opt/uefi-clang/
         run: ./unixnu build firmware --os macos-27.3-uke --uefi ../uefi-uke
 
       - name: Build owner trust bundle
