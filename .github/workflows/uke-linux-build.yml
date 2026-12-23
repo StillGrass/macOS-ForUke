@@ -269,7 +269,7 @@ jobs:
             "$work/probe.c" -o "$work/probe.o"
           /opt/unixnu-linux/llvm/bin/llvm-ar rcs "$work/probe.a" "$work/probe.o"
           /opt/unixnu-linux/llvm/bin/llvm-nm --defined-only --extern-only "$work/probe.a" \
-            | grep -q '^_uke_lto_probe$'
+            | grep -q ' _uke_lto_probe$'
 
       - name: Prepare host LLVM for the UEFI CLANGPDB toolchain
         run: |
