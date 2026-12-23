@@ -142,7 +142,7 @@ jobs:
             git patch flex bison bzip2 cpio rsync curl wget ca-certificates \
             tcsh unifdef cmake clang lld mtools build-essential pkg-config \
             ninja-build python3 python3-dev xz-utils libssl-dev zlib1g-dev \
-            libbsd-dev uuid-dev llvm-dev libclang-dev device-tree-compiler
+            libbsd-dev uuid-dev llvm llvm-dev libclang-dev device-tree-compiler
 
       - name: Ensure 7z is available for Linux userdata extraction
         run: |
@@ -213,11 +213,17 @@ jobs:
           done
           test -s "$work/llvm-nm.cpp"
           test -s "$work/Opts.td"
+          echo "llvm-nm.cpp: $(wc -c < "$work/llvm-nm.cpp") bytes"
+          echo "Opts.td: $(wc -c < "$work/Opts.td") bytes"
           tblgen="$(llvm-config --bindir)/llvm-tblgen"
           if [ ! -x "$tblgen" ]; then
             tblgen="$llvm/bin/llvm-tblgen"
           fi
-          test -x "$tblgen"
+          echo "tablegen: $tblgen"
+          if [ ! -x "$tblgen" ]; then
+            echo "llvm-tblgen is missing" >&2
+            exit 1
+          fi
           "$tblgen" -I "$llvm/include" -gen-opt-parser-defs "$work/Opts.td" -o "$work/Opts.inc"
           cxx="$(llvm-config --bindir)/clang++"
           if [ ! -x "$cxx" ]; then
