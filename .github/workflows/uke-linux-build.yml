@@ -193,6 +193,47 @@ jobs:
           done
           echo "/opt/unixnu-linux/llvm/bin" >> "$GITHUB_PATH"
 
+      - name: Build matching llvm-nm for LLVM bitcode
+        run: |
+          set -euo pipefail
+          llvm=/opt/unixnu-linux/llvm
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          commit=58c46bae21181fb4240cf964461bea738d96d50e
+          for attempt in 1 2 3 4; do
+            if curl -fsSL --retry 5 --retry-delay 3 \
+                 "https://raw.githubusercontent.com/llvm/llvm-project/$commit/llvm/tools/llvm-nm/llvm-nm.cpp" \
+                 -o "$work/llvm-nm.cpp" &&
+               curl -fsSL --retry 5 --retry-delay 3 \
+                 "https://raw.githubusercontent.com/llvm/llvm-project/$commit/llvm/tools/llvm-nm/Opts.td" \
+                 -o "$work/Opts.td"; then
+              break
+            fi
+            sleep 15
+          done
+          test -s "$work/llvm-nm.cpp"
+          test -s "$work/Opts.td"
+          tblgen="$(llvm-config --bindir)/llvm-tblgen"
+          if [ ! -x "$tblgen" ]; then
+            tblgen="$llvm/bin/llvm-tblgen"
+          fi
+          test -x "$tblgen"
+          "$tblgen" -I "$llvm/include" -gen-opt-parser-defs "$work/Opts.td" -o "$work/Opts.inc"
+          cxx="$(llvm-config --bindir)/clang++"
+          if [ ! -x "$cxx" ]; then
+            cxx="$(command -v clang++)"
+          fi
+          test -x "$cxx"
+          cxxflags="$("$llvm/bin/llvm-config" --cxxflags)"
+          ldflags="$("$llvm/bin/llvm-config" --ldflags)"
+          libs="$("$llvm/bin/llvm-config" --libs)"
+          system_libs="$("$llvm/bin/llvm-config" --system-libs)"
+          "$cxx" $cxxflags -I"$work" "$work/llvm-nm.cpp" -o "$work/llvm-nm" \
+            $ldflags -Wl,-rpath,"$llvm/lib" $libs $system_libs
+          "$work/llvm-nm" --version
+          sudo rm -f "$llvm/bin/llvm-nm"
+          sudo install -m 0755 "$work/llvm-nm" "$llvm/bin/llvm-nm"
+
       - name: Prepare host LLVM for the UEFI CLANGPDB toolchain
         run: |
           set -euo pipefail
@@ -419,15 +460,8 @@ jobs:
           set -euo pipefail
           out=out/uke/macos-27.3-uke/uke-macos/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837
           test -f "$out/nonltolink.filelist"
-          test -e "$out/justlto.o"
-          {
-            cat "$out/nonltolink.filelist"
-            if [ -d "$out/justlto.o" ]; then
-              ls "$out/justlto.o"/*.o
-            else
-              printf '%s\n' "$out/justlto.o"
-            fi
-          } > "$out/link.filelist"
+          test -f "$out/ltolink.filelist"
+          cat "$out/nonltolink.filelist" "$out/ltolink.filelist" > "$out/link.filelist"
           wc -l "$out/link.filelist"
 
       - name: Retarget recorded XNU compile arguments to iOS 27
