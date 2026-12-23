@@ -34,7 +34,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: uke-linux-build
+  group: uke-linux-build-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
