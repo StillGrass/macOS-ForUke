@@ -13,6 +13,10 @@ on:
         description: 'macOS kernel run id supplying the uke-kernel-min artifact (empty builds the kernel on Linux)'
         required: false
         default: ''
+      kernel_artifact:
+        description: 'Artifact supplying kernel.macho and kernel.json'
+        required: false
+        default: 'uke-kernel-min'
   push:
     branches: [ci/uke-build]
     paths:
@@ -85,7 +89,7 @@ jobs:
         if: ${{ inputs.kernel_run_id != '' }}
         uses: actions/download-artifact@v4
         with:
-          name: uke-kernel-min
+          name: ${{ inputs.kernel_artifact }}
           run-id: ${{ inputs.kernel_run_id }}
           repository: ${{ github.repository }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -284,8 +288,12 @@ jobs:
       - name: Prepare host LLVM for the UEFI CLANGPDB toolchain
         run: |
           set -euo pipefail
-          bindir="$(llvm-config --bindir)"
-          echo "UEFI LLVM $(llvm-config --version) at $bindir"
+          host_llvm_config=/usr/bin/llvm-config
+          if [ ! -x "$host_llvm_config" ]; then
+            host_llvm_config="$(PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v llvm-config)"
+          fi
+          bindir="$("$host_llvm_config" --bindir)"
+          echo "UEFI LLVM $("$host_llvm_config" --version) at $bindir"
           sudo mkdir -p /opt/uefi-clang
           for name in clang lld-link llvm-lib llvm-rc; do
             candidate="$bindir/$name"
