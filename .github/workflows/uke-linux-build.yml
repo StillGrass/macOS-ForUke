@@ -479,6 +479,7 @@ jobs:
         working-directory: UniXNU
         run: |
           set +e
+          export PATH="/opt/unixnu-linux/llvm/bin:/opt/unixnu-linux/CommandLineTools/usr/bin:$PATH"
           ./unixnu build kernel --os macos-27.3-uke
           rc=$?
           set -e
@@ -648,7 +649,11 @@ jobs:
           PLATFORM: iPhoneOS
           HOST_CC: /opt/unixnu-linux/CommandLineTools/usr/bin/xnu-host-cc
           MIGCOM: /opt/unixnu-linux/CommandLineTools/usr/libexec/migcom
-        run: ./unixnu build kernel --os macos-27.3-uke
+        run: |
+          set -euo pipefail
+          export PATH="/opt/unixnu-linux/llvm/bin:/opt/unixnu-linux/CommandLineTools/usr/bin:$PATH"
+          command -v llvm-nm
+          ./unixnu build kernel --os macos-27.3-uke
 
       - name: Stage the prebuilt macOS kernel
         if: ${{ inputs.kernel_run_id != '' }}

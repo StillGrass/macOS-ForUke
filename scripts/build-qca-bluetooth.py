@@ -38,6 +38,9 @@ def capture(command, **kw):
 
 
 def tool(name):
+    linux_tool = Path('/opt/unixnu-linux/llvm/bin') / name
+    if linux_tool.is_file():
+        return linux_tool
     found = shutil.which(name)
     if found:
         return Path(found)
