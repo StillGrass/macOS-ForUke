@@ -176,17 +176,17 @@ def main():
     for source in bsd_sources + board_c_sources:
         obj = OUT / (source.stem + '.o')
         compile_unit(source, bsd_record, obj,
-                     kernel_includes + bt_includes + ['-DKERNEL', '-Wno-sign-compare'], 'c')
+                     kernel_includes + bt_includes + ['-DKERNEL', '-Wno-sign-compare', '-fno-lto'], 'c')
         objects.append(obj)
     for source in osfmk_c_sources:
         obj = OUT / (source.stem + '.o')
         compile_unit(source, c_record, obj,
-                     kernel_includes + bt_includes + ['-DKERNEL'], 'c')
+                     kernel_includes + bt_includes + ['-DKERNEL', '-fno-lto'], 'c')
         objects.append(obj)
     for source in cxx_sources:
         obj = OUT / (source.stem + '.o')
         compile_unit(source, cxx_record, obj,
-                     kernel_includes + bt_includes + ['-DKERNEL'], 'c++')
+                     kernel_includes + bt_includes + ['-DKERNEL', '-fno-lto'], 'c++')
         objects.append(obj)
 
     archive = OUT / 'libQcaBluetooth.a'
