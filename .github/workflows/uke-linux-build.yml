@@ -689,6 +689,15 @@ jobs:
           test -s "$OUT/kernel/kernel.macho"
           ls -l "$OUT/kernel"
 
+      - name: Assemble the root-policy bundle for the prebuilt kernel
+        if: ${{ inputs.kernel_run_id != '' }}
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 ../macOS-ForUke/scripts/assemble-root-policy-bundle.py \
+            --tree out/uke/macos-27.3-uke/uke-macos/tree
+          test -s out/uke/macos-27.3-uke/uke-macos/tree/build/sheng-source-storage/root-policies.bin
+
       - name: Build package
         working-directory: UniXNU
         env:
