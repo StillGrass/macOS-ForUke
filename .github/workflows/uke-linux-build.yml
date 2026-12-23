@@ -409,10 +409,14 @@ jobs:
           set -euo pipefail
           out=out/uke/macos-27.3-uke/uke-macos/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837
           test -f "$out/nonltolink.filelist"
-          test -d "$out/justlto.o"
+          test -e "$out/justlto.o"
           {
             cat "$out/nonltolink.filelist"
-            ls "$out/justlto.o"/*.o
+            if [ -d "$out/justlto.o" ]; then
+              ls "$out/justlto.o"/*.o
+            else
+              printf '%s\n' "$out/justlto.o"
+            fi
           } > "$out/link.filelist"
           wc -l "$out/link.filelist"
 
