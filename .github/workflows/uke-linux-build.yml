@@ -402,6 +402,17 @@ jobs:
           fi
           exit 0
 
+      - name: Assemble link.filelist from the LTO file lists
+        if: ${{ inputs.kernel_run_id == '' }}
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          out=out/uke/macos-27.3-uke/uke-macos/tree/build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837
+          test -f "$out/nonltolink.filelist"
+          test -f "$out/ltolink.filelist"
+          cat "$out/nonltolink.filelist" "$out/ltolink.filelist" > "$out/link.filelist"
+          wc -l "$out/link.filelist"
+
       - name: Retarget recorded XNU compile arguments to iOS 27
         if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
