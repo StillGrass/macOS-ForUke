@@ -1,0 +1,11 @@
+--- a/makedefs/MakeInc.def
++++ b/makedefs/MakeInc.def
+@@ -1315,7 +1315,7 @@
+ CXXFLAGS_GEN	+= -flto -DBUILT_LTO=1
+ LDFLAGS_KERNEL_LTO	= -Wl,-mllvm,-inline-threshold=100
+ LDFLAGS_KERNEL_GEN	+= $(LDFLAGS_KERNEL_LTO) -Wl,-object_path_lto,$(TARGET)/lto.o
+-LDFLAGS_NOSTRIP_FLAG = -rdynamic
++LDFLAGS_NOSTRIP_FLAG = -Wl,-export_dynamic
+ LDFLAGS_KERNEL_STRIP_LTO = -Wl,-dead_strip,-no_dead_strip_inits_and_terms
+ 
+ CFLAGS_NOLTO_FLAG = -fno-lto
