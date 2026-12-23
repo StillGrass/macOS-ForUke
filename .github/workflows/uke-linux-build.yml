@@ -194,6 +194,7 @@ jobs:
           echo "/opt/unixnu-linux/llvm/bin" >> "$GITHUB_PATH"
 
       - name: Build matching llvm-nm for LLVM bitcode
+        if: false
         run: |
           set -euo pipefail
           llvm=/opt/unixnu-linux/llvm
@@ -242,6 +243,14 @@ jobs:
           "$work/llvm-nm" --version
           sudo rm -f "$llvm/bin/llvm-nm"
           sudo install -m 0755 "$work/llvm-nm" "$llvm/bin/llvm-nm"
+
+      - name: Install libLTO-backed llvm-nm
+        run: |
+          set -euo pipefail
+          nm=/opt/unixnu-linux/llvm/bin/llvm-nm
+          sudo cp -L "$nm" "$nm-host"
+          sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto "$nm"
+          "$nm" --version
 
       - name: Prepare host LLVM for the UEFI CLANGPDB toolchain
         run: |

@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""llvm-nm for the Linux LTO kernel build.
+
+Native Mach-O objects are delegated to the matching host llvm-nm.  LLVM 24
+bitcode objects are read through the custom toolchain's libLTO, whose module
+symbol table includes the internal/local names the archive builders need.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+HOST_NM = HERE / "llvm-nm-host"
+LTLIB = HERE.parent / "lib/libLTO.so"
+BITCODE_MAGICS = (b"\xde\xc0\x17\x0b", b"BC\xc0\xde")
+
+DEFINITION_MASK = 0x00000700
+DEFINITION_UNDEFINED = 0x00000400
+DEFINITION_WEAKUNDEF = 0x00000500
+SCOPE_MASK = 0x00003800
+SCOPE_INTERNAL = 0x00000800
+
+
+def is_bitcode(path: str) -> bool:
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(4) in BITCODE_MAGICS
+    except OSError:
+        return False
+
+
+def lto_names(lib, path: str, global_only: bool):
+    data = Path(path).read_bytes()
+    buffer = ctypes.create_string_buffer(data)
+    module = lib.lto_module_create_in_local_context(
+        ctypes.cast(buffer, ctypes.c_void_p), len(data), os.fsencode(path)
+    )
+    if not module:
+        message = lib.lto_get_error_message()
+        raise SystemExit(
+            f"llvm-nm: {path}: {message.decode('utf-8', 'replace') if message else 'libLTO rejected the object'}"
+        )
+    try:
+        count = lib.lto_module_get_num_symbols(module)
+        for index in range(count):
+            attr = lib.lto_module_get_symbol_attribute(module, index)
+            if (attr & DEFINITION_MASK) in (0, DEFINITION_UNDEFINED, DEFINITION_WEAKUNDEF):
+                continue
+            if global_only and (attr & SCOPE_MASK) == SCOPE_INTERNAL:
+                continue
+            name = lib.lto_module_get_symbol_name(module, index)
+            if name:
+                print(name.decode("utf-8", "replace"))
+    finally:
+        lib.lto_module_dispose(module)
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    flags = [arg for arg in args if arg.startswith("-")]
+    paths = [arg for arg in args if not arg.startswith("-")]
+    bitcode = [path for path in paths if is_bitcode(path)]
+    native = [path for path in paths if path not in bitcode]
+
+    if not bitcode:
+        os.execv(str(HOST_NM), [str(HOST_NM), *args])
+
+    global_only = any(
+        flag in ("-g", "--extern-only")
+        or (flag.startswith("-") and not flag.startswith("--") and "g" in flag[1:])
+        for flag in flags
+    )
+    lib = ctypes.CDLL(str(LTLIB), mode=ctypes.RTLD_GLOBAL)
+    lib.lto_module_create_in_local_context.argtypes = [
+        ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p
+    ]
+    lib.lto_module_create_in_local_context.restype = ctypes.c_void_p
+    lib.lto_module_get_num_symbols.argtypes = [ctypes.c_void_p]
+    lib.lto_module_get_num_symbols.restype = ctypes.c_uint
+    lib.lto_module_get_symbol_attribute.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    lib.lto_module_get_symbol_attribute.restype = ctypes.c_uint
+    lib.lto_module_get_symbol_name.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    lib.lto_module_get_symbol_name.restype = ctypes.c_char_p
+    lib.lto_module_dispose.argtypes = [ctypes.c_void_p]
+    lib.lto_module_dispose.restype = None
+    lib.lto_get_error_message.argtypes = []
+    lib.lto_get_error_message.restype = ctypes.c_char_p
+
+    for path in bitcode:
+        lto_names(lib, path, global_only)
+
+    if native:
+        import subprocess
+
+        subprocess.run([str(HOST_NM), *flags, *native], check=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
