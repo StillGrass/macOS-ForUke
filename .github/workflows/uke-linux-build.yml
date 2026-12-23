@@ -703,6 +703,13 @@ jobs:
             --tree out/uke/macos-27.3-uke/uke-macos/tree
           test -s out/uke/macos-27.3-uke/uke-macos/tree/build/sheng-source-storage/root-policies.bin
 
+      - name: Stamp the fileset child cpusubtype
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 ../macOS-ForUke/scripts/stamp-uke-fileset.py \
+            out/uke/macos-27.3-uke/uke-macos/kernel/kernel.macho
+
       - name: Verify fileset prelink mapping
         working-directory: UniXNU
         env:
