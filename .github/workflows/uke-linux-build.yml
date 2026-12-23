@@ -250,7 +250,26 @@ jobs:
           nm=/opt/unixnu-linux/llvm/bin/llvm-nm
           sudo cp -L "$nm" "$nm-host"
           sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto "$nm"
+          host_nm="$(/usr/bin/llvm-config --bindir)/llvm-nm"
+          if [ -e "$host_nm" ]; then
+            sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto "$host_nm"
+          fi
+          sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto /usr/bin/llvm-nm
           "$nm" --version
+
+      - name: Smoke-test libLTO llvm-nm on a bitcode archive
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cat > "$work/probe.c" <<'EOF'
+          int uke_lto_probe(void) { return 1; }
+          EOF
+          /opt/unixnu-linux/llvm/bin/clang -target arm64e-apple-ios17.0 -flto -c \
+            "$work/probe.c" -o "$work/probe.o"
+          /opt/unixnu-linux/llvm/bin/llvm-ar rcs "$work/probe.a" "$work/probe.o"
+          /opt/unixnu-linux/llvm/bin/llvm-nm --defined-only --extern-only "$work/probe.a" \
+            | grep -q '^_uke_lto_probe$'
 
       - name: Prepare host LLVM for the UEFI CLANGPDB toolchain
         run: |
