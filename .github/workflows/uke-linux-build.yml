@@ -8,6 +8,11 @@ name: uke-linux-build
 
 on:
   workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: 'macOS kernel run id supplying the uke-kernel-min artifact (empty builds the kernel on Linux)'
+        required: false
+        default: ''
   push:
     branches: [ci/uke-build]
     paths:
@@ -22,6 +27,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: uke-linux-build
@@ -74,6 +80,16 @@ jobs:
           path: uefi-uke
           submodules: recursive
           fetch-depth: 1
+
+      - name: Download the prebuilt macOS kernel
+        if: ${{ inputs.kernel_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: uke-kernel-min
+          run-id: ${{ inputs.kernel_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prebuilt-kernel
 
       - name: Apply the uke UEFI SEC and SecParti fixes
         working-directory: uefi-uke
@@ -369,6 +385,7 @@ jobs:
           ls drivers/Ath12kWifi/deps
 
       - name: Build kernel (bootstrap pass; its records are the input of the archive pass)
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         run: |
           set +e
@@ -384,6 +401,7 @@ jobs:
           exit 0
 
       - name: Retarget recorded XNU compile arguments to iOS 27
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -408,6 +426,7 @@ jobs:
           PY
 
       - name: Provide HIDDriverKit and DriverKit headers for the Linux SDK
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -421,6 +440,7 @@ jobs:
           test -f "$hdr/DriverKit/OSAction.h"
 
       - name: Add Linux host arguments to the fileset reference build
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -446,6 +466,7 @@ jobs:
           PY
 
       - name: Stub reference-only unresolved symbols
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -469,6 +490,7 @@ jobs:
           PY
 
       - name: Add kext PGO stubs to libcc_kext
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         run: |
           set -euo pipefail
@@ -519,12 +541,25 @@ jobs:
           /opt/unixnu-linux/llvm/bin/llvm-nm -g "$cc_kext" | grep -m 4 __llvm_profile || true
 
       - name: Build kernel
+        if: ${{ inputs.kernel_run_id == '' }}
         working-directory: UniXNU
         env:
           PLATFORM: iPhoneOS
           HOST_CC: /opt/unixnu-linux/CommandLineTools/usr/bin/xnu-host-cc
           MIGCOM: /opt/unixnu-linux/CommandLineTools/usr/libexec/migcom
         run: ./unixnu build kernel --os macos-27.3-uke
+
+      - name: Stage the prebuilt macOS kernel
+        if: ${{ inputs.kernel_run_id != '' }}
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          OUT=out/uke/macos-27.3-uke/uke-macos
+          mkdir -p "$OUT/kernel"
+          cp ../prebuilt-kernel/kernel.macho "$OUT/kernel/kernel.macho"
+          cp ../prebuilt-kernel/kernel.json "$OUT/kernel/kernel.json"
+          test -s "$OUT/kernel/kernel.macho"
+          ls -l "$OUT/kernel"
 
       - name: Build package
         working-directory: UniXNU
