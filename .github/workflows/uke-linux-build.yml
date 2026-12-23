@@ -655,6 +655,10 @@ jobs:
           command -v llvm-nm
           ./unixnu build kernel --os macos-27.3-uke
 
+      - name: Show LTO nm trace
+        if: always()
+        run: tail -n 200 /tmp/llvm-nm-lto-trace.log 2>/dev/null || true
+
       - name: Stage the prebuilt macOS kernel
         if: ${{ inputs.kernel_run_id != '' }}
         working-directory: UniXNU
