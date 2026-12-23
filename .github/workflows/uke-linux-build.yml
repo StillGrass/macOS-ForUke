@@ -737,8 +737,18 @@ jobs:
           _, at = img.entries['com.apple.kernel']
           entry = Image(raw, at)
           syms = entry.symbols()
+          starts = sorted(entry.function_starts())
+          import bisect
+          import hashlib
           for t in ('0xfffffe000c12a19c', '0xfffffe000c2d5494', '0xfffffe000c336688', '0xfffffe000c914340'):
-              print(t, '->', syms.get(int(t, 16), '<no symbol at this address>'))
+              address = int(t, 16)
+              print(t, '->', syms.get(address, '<no symbol at this address>'))
+              index = bisect.bisect_left(starts, address)
+              if index < len(starts) and starts[index] == address:
+                  end = starts[index + 1] if index + 1 < len(starts) else address
+                  function = entry.read(address, end - address)
+                  print(t, 'size', end - address, 'sha256', hashlib.sha256(function).hexdigest())
+                  print('HEX', t, function.hex())
           PY
 
       - name: Build package
