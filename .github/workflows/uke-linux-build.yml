@@ -285,12 +285,22 @@ jobs:
           # The Linux toolchain is built with cctools/libLTO support; keep the
           # profile's LTO configuration.
           grep -q '^CONFIG_XNU_BUILD_LTO=y' ../macOS-ForUke/configs/uke-macos_defconfig
+          retry() {
+            for attempt in 1 2 3 4; do
+              if "$@"; then
+                return 0
+              fi
+              echo "retrying after failure ($attempt): $*" >&2
+              sleep $((attempt * 20))
+            done
+            return 1
+          }
           ./unixnu defconfig uke-macos_defconfig -D ../macOS-ForUke --os macos-27.3-uke
-          ./unixnu fetch --os macos-27.3-uke
-          ./unixnu ipsw fetch --os macos-27.3-uke
-          ./unixnu ipsw fetch --os macos-27.3-uke \
+          retry ./unixnu fetch --os macos-27.3-uke
+          retry ./unixnu ipsw fetch --os macos-27.3-uke
+          retry ./unixnu ipsw fetch --os macos-27.3-uke \
             OS Cryptex1,SystemOS Cryptex1,AppOS
-          ./unixnu ipsw fetch --os macos-27.3-uke \
+          retry ./unixnu ipsw fetch --os macos-27.3-uke \
             StaticTrustCache Cryptex1,SystemTrustCache Cryptex1,AppTrustCache
           ./unixnu tree --os macos-27.3-uke
 
