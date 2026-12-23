@@ -698,6 +698,21 @@ jobs:
             --tree out/uke/macos-27.3-uke/uke-macos/tree
           test -s out/uke/macos-27.3-uke/uke-macos/tree/build/sheng-source-storage/root-policies.bin
 
+      - name: Verify fileset prelink mapping
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path('out/uke/macos-27.3-uke/uke-macos/kernel/kernel.json')
+          data = json.loads(path.read_text())
+          stubbed = sum(len(v) for v in data.get('stubbed', {}).values())
+          print(f"prelink: mapping_complete={data.get('mapping_complete')} missing_kexts={len(data.get('missing', {}))} stubbed_sites={stubbed} closure_unmapped={data.get('statistics', {}).get('closure_pointers_unmapped')}")
+          if not data.get('mapping_complete') or data.get('missing') or stubbed:
+              raise SystemExit('prelink mapping is incomplete; the LTO kernel would hit _unixnu_fileset_unmapped')
+          PY
+
       - name: Build package
         working-directory: UniXNU
         env:
