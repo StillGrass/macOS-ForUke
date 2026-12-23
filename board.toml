@@ -355,14 +355,10 @@ archives = [
   # It asserts the four archives above it (corecrypto both flavours, ArmDTPlatform, ArmCpu, libpthread),
   # so the position matters. It runs only for a configuration with CONFIG_XNU_BUILD_ARCHIVES=y; the
   # workflow builds it explicitly for uke-nodisplay_defconfig, which has no archives.
-  # The Linux CI kernel is built without LTO, so match it against the non-LTO revision snapshot.
-  # (Upstream round-b2 used --lto when its native kernel was LTO and the matcher's `pac-checked-shape`
-  # anchors went 113 -> 1,059 while `reference-order` stayed flat at ~4.39x.)
-  # 113 -> 1,059 while `reference-order` stayed flat at ~4,39x -- because this comparison kernel was
-  # still the non-LTO snapshot. Its earlier --lto attempt died before linking and the reason was
-  # invisible; the builder now prints it and the artifact carries fileset-reference/*.log, so retry
-  # with the diagnostics in place (docs/11 §38).
-  "build-fileset-release-reference.py --tree .",
+  # Keep this comparison kernel LTO as well: with a non-LTO snapshot the matcher loses original-kext
+  # matches (including corecrypto's startup call). The earlier --lto attempt's diagnostics are written
+  # to fileset-reference/*.log (docs/11 §38).
+  "build-fileset-release-reference.py --tree . --lto",
 ]
 
 # Adreno 732 (uke) board values for the native GPU driver. The driver carries

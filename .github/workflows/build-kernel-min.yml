@@ -401,7 +401,7 @@ jobs:
           # final entry is reproduced here, after the four archives the script asserts.
           if [ "${{ env.UKE_SKIP_PRELINK }}" != "true" ]; then
             ( cd "$workspace" && python3 scripts/build-libpthread-kernel.py )
-            ( cd "$workspace" && python3 scripts/build-fileset-release-reference.py --tree . )
+            ( cd "$workspace" && python3 scripts/build-fileset-release-reference.py --tree . --lto )
             ls -l "$workspace/build/xnu/fileset-reference/" || true
           fi
 
@@ -445,6 +445,12 @@ jobs:
           echo "UKE_OUT_DIR=$OUT" >> "$GITHUB_ENV"
           ls -l "$OUT/kernel"
           test -f "$OUT/kernel/kernel.macho"
+
+      - name: Align the fileset child cpusubtype
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 ../UniXNU-uke/scripts/stamp-uke-fileset.py "$UKE_OUT_DIR/kernel/kernel.macho"
 
       # Judging a round needs the pairing numbers, but the job log and the artifact both require
       # authentication while the run page does not. Putting the numbers in the step summary is what makes
