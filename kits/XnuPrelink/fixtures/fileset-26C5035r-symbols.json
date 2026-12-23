@@ -31,6 +31,30 @@
    "native_symbol": "_kfree_type_var_impl",
    "native_address": "0xfffffff007365020",
    "evidence": "Three instructions: bti c; orr x0,x0,#1; b <kfree_type_impl_internal>. The native function at 0xfffffff007365020 is byte-identical in shape (bti c; orr x0,x0,#1; b) and is the same twelve bytes long, which is the whole function: the original's next function, _kfree_data, starts at 0xfffffe000bb2c750, exactly as _kfree_data starts at 0xfffffff00736502c after the native one. It sits between _kfree_type_impl and _kfree_data in both images, matching the order in osfmk/kern/kalloc.c. The other native symbol of that name (0xfffffff007adb020) is a stack-framed wrapper with three calls and is not this function. Referenced by __DATA_CONST slots in com.apple.driver.AppleARMWatchdogTimer (0xfffffff007fbc468) and com.apple.driver.AppleMobileFileIntegrity (0xfffffff0081d42c8)."
+  },
+  {
+   "original": "0xfffffe000c12a19c",
+   "original_size": 500,
+   "original_sha256": "7f2533f522e4fc7db82e4c19948c220e989ba1ed7131db1018758a22c6cc4733",
+   "native_symbol": "_kernel_sysctlbyname",
+   "native_address": "0xfffffff00bff3658",
+   "evidence": "Original target starts with pacibsp, sub sp,#0xf0 and the x26/x25/x24/x23/x22/x21/x20/x19/x29/x30 save block; its 500-byte body matches the native _kernel_sysctlbyname at 0xfffffff00bff3658 (0x1e4 bytes, same frame), while _sysctlbyname at 0xfffffff00bff383c is 0xb0 bytes with a #0x20 frame. The original address carries both aliases; bind it to the implementation whose code shape matches."
+  },
+  {
+   "original": "0xfffffe000c2d5494",
+   "original_size": 376,
+   "original_sha256": "d31e2a055ddc25befc1ed3396b3c5bf7bd44bc01cca0d2032248f33a1bc2b494",
+   "native_symbol": "__ZN11OSSerialize18binaryWithCapacityEjPFPK15OSMetaClassBasePvPS_P12OSCollectionPK8OSSymbolS2_ES3_",
+   "native_address": "0xfffffff00c1ef568",
+   "evidence": "Original target begins BTI C; cmp w0,#4; b.hs; mov x0,#0; ret; pacibsp..., matching the callback overload's entry block at native 0xfffffff00c1ef568 (0x120 bytes). The simple overload at 0xfffffff00c1ef688 starts adds x8,x2,#3. The original address carries both overload names; bind it to the callback overload whose entry shape matches."
+  },
+  {
+   "original": "0xfffffe000c336688",
+   "original_size": 16,
+   "original_sha256": "182ac01fab43bb317498175339ce35113f94047218aef071e7299736ee8e39e1",
+   "native_symbol": "__ZN9IOService18getResourceServiceEv",
+   "native_address": "0xfffffff00c260120",
+   "evidence": "Original target is BTI C; adrp; ldr x0; ret and carries getResourceService/resources. XNU getResourceService returns gIOResources; native getResourceService at 0xfffffff00c260120 loads __ZL12gIOResources. The other native candidate at 0xfffffff00c26012c is aliased with getSystemStateNotificationService and loads _gIOSystemStateNotificationService, so it is not the IOResources accessor."
   }
  ],
  "sites": [
@@ -38,6 +62,14 @@
    "site": "0xfffffe00081d4630",
    "native_symbol": "_unixnu_kernel_stack_shift",
    "evidence": "macOS 27.3 (26C5035r) AppleMobileFileIntegrity's only GOT slot for PAGE_SHIFT_CONST. Its only reader is _CEElementIterate (0xfffffe0009854668), the CoreEntitlements DER iterator's stack check (sp & ((1 << *slot) - 1) < 0x80 takes the error exit), as in the 24A446 fixture. With the page shift (12) on the native 4 KiB kernel it fired inside a good stack: AMFI panicked \"failed to create OSDictionary copy: 14\" spawning the launchd boot task after fsck (exec_check_security_entitlement, load_machfile). Bound to unixnu_kernel_stack_shift, the stack allocation alignment shift, for which sp & mask stays at least 8 KiB inside any stack. Other components keep PAGE_SHIFT_CONST for page arithmetic."
+  }
+ ],
+ "data": [
+  {
+   "original": "0xfffffe000c914340",
+   "native_symbol": "__vfs_smr",
+   "addend": 0,
+   "evidence": "Original 32 bytes are 02000000000000000200000000000000... = SMR_SEQ_INIT {2,2}; native __vfs_smr at 0xfffffff00c898780 contains the same two words, while native _apfs_smr at 0xfffffff00c89c780 is all zero. The original aliases are __vfs_smr/_apfs_smr; bind the data target to the initialized __vfs_smr."
   }
  ]
 }
