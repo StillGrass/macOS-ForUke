@@ -727,7 +727,7 @@ jobs:
         continue-on-error: true
         working-directory: UniXNU
         run: |
-          python3 - <<'PY'
+          python3 - <<'PY' | tee prelink-residual-diagnostic.txt
           import sys
           from pathlib import Path
           sys.path.insert(0, 'kits/XnuPrelink')
@@ -749,7 +749,20 @@ jobs:
                   function = entry.read(address, end - address)
                   print(t, 'size', end - address, 'sha256', hashlib.sha256(function).hexdigest())
                   print('HEX', t, function.hex())
+              else:
+                  try:
+                      print('DATA', t, entry.read(address, 32).hex())
+                  except Exception as exc:
+                      print('DATA', t, 'unreadable', exc)
           PY
+
+      - name: Upload residual prelink diagnostic
+        if: ${{ inputs.prelink_allow_residual }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: prelink-residual-diagnostic
+          path: UniXNU/prelink-residual-diagnostic.txt
+          if-no-files-found: error
 
       - name: Build package
         working-directory: UniXNU
