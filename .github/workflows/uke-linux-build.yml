@@ -215,7 +215,10 @@ jobs:
           test -s "$work/Opts.td"
           echo "llvm-nm.cpp: $(wc -c < "$work/llvm-nm.cpp") bytes"
           echo "Opts.td: $(wc -c < "$work/Opts.td") bytes"
-          tblgen="$(llvm-config --bindir)/llvm-tblgen"
+          host_llvm_config=/usr/bin/llvm-config
+          host_bindir="$("$host_llvm_config" --bindir)"
+          echo "host LLVM bin: $host_bindir"
+          tblgen="$host_bindir/llvm-tblgen"
           if [ ! -x "$tblgen" ]; then
             tblgen="$llvm/bin/llvm-tblgen"
           fi
@@ -225,7 +228,7 @@ jobs:
             exit 1
           fi
           "$tblgen" -I "$llvm/include" -gen-opt-parser-defs "$work/Opts.td" -o "$work/Opts.inc"
-          cxx="$(llvm-config --bindir)/clang++"
+          cxx="$host_bindir/clang++"
           if [ ! -x "$cxx" ]; then
             cxx="$(command -v clang++)"
           fi
