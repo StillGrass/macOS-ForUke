@@ -255,6 +255,16 @@ jobs:
             sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto "$host_nm"
           fi
           sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto /usr/bin/llvm-nm
+          clt_nm=/opt/unixnu-linux/CommandLineTools/usr/bin/nm
+          if [ -e "$clt_nm" ]; then
+            sudo cp -L "$clt_nm" "$clt_nm-cctools"
+            sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto "$clt_nm"
+          fi
+          xcode_nm=/opt/unixnu-linux/XcodeDefault.xctoolchain/usr/bin/nm
+          if [ -e "$xcode_nm" ]; then
+            sudo cp -L "$xcode_nm" "$xcode_nm-cctools"
+            sudo install -m 0755 macOS-ForUke/ci/llvm-nm-lto "$xcode_nm"
+          fi
           "$nm" --version
 
       - name: Smoke-test libLTO llvm-nm on a bitcode archive

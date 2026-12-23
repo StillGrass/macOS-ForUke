@@ -15,10 +15,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-HOST_NM = HERE / "llvm-nm-host"
-HOST_AR = HERE / "llvm-ar"
-LTLIB = HERE.parent / "lib/libLTO.so"
+TOOLCHAIN = Path(os.environ.get("UNIXNU_TOOLCHAIN", "/opt/unixnu-linux"))
+HOST_NM = TOOLCHAIN / "llvm/bin/llvm-nm-host"
+HOST_AR = TOOLCHAIN / "llvm/bin/llvm-ar"
+LTLIB = TOOLCHAIN / "llvm/lib/libLTO.so"
 TRACE = Path("/tmp/llvm-nm-lto-trace.log")
 
 DEFINITION_MASK = 0x00000700
