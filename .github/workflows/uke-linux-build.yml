@@ -437,6 +437,22 @@ jobs:
               print('patched', kernel)
           PY
 
+      - name: Restore arm64e function-pointer PAC ABI
+        working-directory: UniXNU
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('scripts/unixnu/kernel.py')
+          text = path.read_text()
+          old = "'CROSS_EXTRA_FLAGS': '-mllvm -disable-atexit-based-global-dtor-lowering',"
+          new = "'CROSS_EXTRA_FLAGS': '-fptrauth-function-pointer-type-discrimination -mllvm -disable-atexit-based-global-dtor-lowering',"
+          if old not in text:
+              raise SystemExit('kernel.py CROSS_EXTRA_FLAGS pattern missing')
+          path.write_text(text.replace(old, new, 1))
+          print('restored Apple arm64e function-pointer type discrimination')
+          PY
+
       - name: Replay recorded compile flags with the profile deployment version
         working-directory: UniXNU
         run: |
